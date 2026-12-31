@@ -19,3 +19,14 @@ func RegisterAdminRoutes(router *gin.RouterGroup, handler *Handler, authMiddlewa
 		articles.PATCH("/:id/schedule", handler.Schedule)
 	}
 }
+
+// RegisterPublicRoutes registers public endpoints for reading published news.
+func RegisterPublicRoutes(router *gin.RouterGroup, handler *Handler) {
+	articles := router.Group("/articles")
+	{
+		articles.GET("", handler.GetPublicAll)
+		articles.GET("/latest", handler.GetLatestPublic)
+		articles.GET("/popular", handler.GetPopularPublic)
+		articles.GET("/:slug", handler.GetPublicBySlug)
+	}
+}

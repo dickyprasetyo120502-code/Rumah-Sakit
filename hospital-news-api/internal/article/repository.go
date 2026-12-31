@@ -3,6 +3,7 @@ package article
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -110,4 +111,124 @@ func (r *Repository) Update(art *Article) error {
 // Delete removes an article by ID.
 func (r *Repository) Delete(id uint) error {
 	return r.db.Delete(&Article{}, id).Error
+}
+
+func (r *Repository) publicScope() *gorm.DB {
+	now := time.Now()
+	return r.db.Model(&Article{}).
+		Where("(status = ? OR (status = ? AND published_at <= ?)) AND published_at <= ?",
+			StatusPublished, StatusScheduled, now, now)
+}
+
+// FindPublicAll returns paginated published articles for public visitors.
+func (r *Repository) FindPublicAll(q ListArticleQuery) ([]Article, int64, error) {
+	var articles []Article
+	var total int64
+
+	query := r.publicScope().Preload("Category").Preload("Author")
+
+	if q.Search != "" {
+		like := "%" + strings.TrimSpace(q.Search) + "%"
+		query = query.Where("title ILIKE ? OR content ILIKE ?", like, like)
+	}
+	if q.CategoryID > 0 {
+		query = query.Where("category_id = ?", q.CategoryID)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	sortOrder := "DESC"
+	if strings.ToUpper(q.SortOrder) == "ASC" {
+		sortOrder = "ASC"
+	}
+
+	offset := (q.Page - 1) * q.Limit
+	if err := query.Order(fmt.Sprintf("published_at %s", sortOrder)).
+		Limit(q.Limit).
+		Offset(offset).
+		Find(&articles).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return articles, total, nil
+}
+
+// FindPublicBySlug returns a published article by its slug.
+func (r *Repository) FindPublicBySlug(slug string) (*Article, error) {
+	var art Article
+	if err := r.publicScope().Preload("Category").Preload("Author").Where("slug = ?", slug).First(&art).Error; err != nil {
+		return nil, err
+	}
+	return &art, nil
+}
+
+// FindPublicByCategorySlug returns paginated published articles for a category slug.
+func (r *Repository) FindPublicByCategorySlug(catSlug string, page, limit int) ([]Article, int64, error) {
+	var articles []Article
+	var total int64
+
+	query := r.publicScope().
+		Joins("JOIN categories ON categories.id = articles.category_id").
+		Where("categories.slug = ?", catSlug).
+		Preload("Category").
+		Preload("Author")
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * limit
+	if err := query.Order("articles.published_at DESC").Limit(limit).Offset(offset).Find(&articles).Error; err != nil {
+		return nil, 0, err
+	}
+	return articles, total, nil
+}
+
+// FindLatestPublic returns the most recently published articles.
+func (r *Repository) FindLatestPublic(limit int) ([]Article, error) {
+	var articles []Article
+	if err := r.publicScope().Preload("Category").Preload("Author").
+		Order("published_at DESC").Limit(limit).Find(&articles).Error; err != nil {
+		return nil, err
+	}
+	return articles, nil
+}
+
+// FindPopularPublic returns published articles ordered by view count descending.
+func (r *Repository) FindPopularPublic(limit int) ([]Article, error) {
+	var articles []Article
+	if err := r.publicScope().
+		Select("articles.*, COUNT(article_views.id) AS view_count").
+		Joins("LEFT JOIN article_views ON article_views.article_id = articles.id").
+		Group("articles.id").
+		Preload("Category").
+		Preload("Author").
+		Order("view_count DESC, articles.published_at DESC").
+		Limit(limit).
+		Find(&articles).Error; err != nil {
+		return nil, err
+	}
+	return articles, nil
+}
+
+// FindRelatedPublic returns up to `limit` published articles in the same category, excluding `excludeID`.
+func (r *Repository) FindRelatedPublic(categoryID, excludeID uint, limit int) ([]Article, error) {
+	var articles []Article
+	if err := r.publicScope().Preload("Category").Preload("Author").
+		Where("category_id = ? AND id <> ?", categoryID, excludeID).
+		Order("published_at DESC").Limit(limit).Find(&articles).Error; err != nil {
+		return nil, err
+	}
+	return articles, nil
+}
+
+// RecordView inserts a view record into article_views.
+func (r *Repository) RecordView(articleID uint, ip, userAgent string) error {
+	return r.db.Create(&ArticleView{
+		ArticleID: articleID,
+		IPAddress: ip,
+		UserAgent: userAgent,
+	}).Error
 }

@@ -98,6 +98,8 @@ func main() {
 		middleware.AuthMiddleware(env.JWTSecret),
 		middleware.RequireRole("super_admin", "admin", "editor"),
 	)
+	article.RegisterPublicRoutes(api, articleHandler)
+	category.RegisterPublicRoutes(api, categoryHandler, articleHandler.GetPublicByCategorySlug)
 
 	addr := ":" + env.AppPort
 	log.Printf("Starting Hospital News API server on %s", addr)

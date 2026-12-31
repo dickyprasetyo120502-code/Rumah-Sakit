@@ -235,3 +235,82 @@ func (s *Service) uniqueSlug(title string, excludeID uint) (string, error) {
 	}
 	return fmt.Sprintf("%s-%d", base, time.Now().Unix()), nil
 }
+
+// GetPublicAll returns paginated published articles for public visitors.
+func (s *Service) GetPublicAll(q ListArticleQuery) (*PaginatedArticles, error) {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Limit < 1 || q.Limit > 100 {
+		q.Limit = 10
+	}
+
+	items, total, err := s.repo.FindPublicAll(q)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(math.Ceil(float64(total) / float64(q.Limit)))
+	return &PaginatedArticles{
+		Items:      items,
+		Total:      total,
+		Page:       q.Page,
+		Limit:      q.Limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+// GetPublicBySlug returns a published article by slug, records a view, and returns related articles.
+func (s *Service) GetPublicBySlug(slug, ip, userAgent string) (*Article, []Article, error) {
+	art, err := s.repo.FindPublicBySlug(slug)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, errors.New("article not found")
+		}
+		return nil, nil, err
+	}
+
+	_ = s.repo.RecordView(art.ID, ip, userAgent)
+	related, _ := s.repo.FindRelatedPublic(art.CategoryID, art.ID, 4)
+	return art, related, nil
+}
+
+// GetPublicByCategorySlug returns paginated published articles for a category slug.
+func (s *Service) GetPublicByCategorySlug(catSlug string, page, limit int) (*PaginatedArticles, error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 10
+	}
+
+	items, total, err := s.repo.FindPublicByCategorySlug(catSlug, page, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(math.Ceil(float64(total) / float64(limit)))
+	return &PaginatedArticles{
+		Items:      items,
+		Total:      total,
+		Page:       page,
+		Limit:      limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+// GetLatestPublic returns the latest published articles.
+func (s *Service) GetLatestPublic(limit int) ([]Article, error) {
+	if limit < 1 || limit > 50 {
+		limit = 5
+	}
+	return s.repo.FindLatestPublic(limit)
+}
+
+// GetPopularPublic returns the most viewed published articles.
+func (s *Service) GetPopularPublic(limit int) ([]Article, error) {
+	if limit < 1 || limit > 50 {
+		limit = 5
+	}
+	return s.repo.FindPopularPublic(limit)
+}

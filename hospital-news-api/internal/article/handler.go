@@ -268,3 +268,67 @@ func (h *Handler) Schedule(c *gin.Context) {
 	}
 	response.Success(c, http.StatusOK, "Article scheduled successfully", art)
 }
+
+// GetPublicAll returns paginated published articles for public visitors.
+func (h *Handler) GetPublicAll(c *gin.Context) {
+	var query ListArticleQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid query parameters: "+err.Error())
+		return
+	}
+
+	res, err := h.service.GetPublicAll(query)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Articles retrieved successfully", res)
+}
+
+// GetPublicBySlug returns a published article detail along with related articles.
+func (h *Handler) GetPublicBySlug(c *gin.Context) {
+	art, related, err := h.service.GetPublicBySlug(c.Param("slug"), c.ClientIP(), c.Request.UserAgent())
+	if err != nil {
+		response.Error(c, http.StatusNotFound, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Article retrieved successfully", gin.H{
+		"article": art,
+		"related": related,
+	})
+}
+
+// GetLatestPublic returns the latest published articles.
+func (h *Handler) GetLatestPublic(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "5"))
+	articles, err := h.service.GetLatestPublic(limit)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Latest articles retrieved successfully", articles)
+}
+
+// GetPopularPublic returns the most viewed published articles.
+func (h *Handler) GetPopularPublic(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "5"))
+	articles, err := h.service.GetPopularPublic(limit)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Popular articles retrieved successfully", articles)
+}
+
+// GetPublicByCategorySlug returns published articles filtered by category slug.
+func (h *Handler) GetPublicByCategorySlug(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+
+	res, err := h.service.GetPublicByCategorySlug(c.Param("slug"), page, limit)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Category articles retrieved successfully", res)
+}

@@ -14,3 +14,12 @@ func RegisterAdminRoutes(router *gin.RouterGroup, handler *Handler, authMiddlewa
 		categories.DELETE("/:id", handler.Delete)
 	}
 }
+
+// RegisterPublicRoutes registers public endpoints for categories.
+func RegisterPublicRoutes(router *gin.RouterGroup, handler *Handler, articlesByCategory gin.HandlerFunc) {
+	categories := router.Group("/categories")
+	{
+		categories.GET("", handler.GetAll)
+		categories.GET("/:slug/articles", articlesByCategory)
+	}
+}
