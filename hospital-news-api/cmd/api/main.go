@@ -47,15 +47,19 @@ func main() {
 				&tag.Tag{},
 				&article.Article{},
 				&article.ArticleView{},
+			); err != nil {
+				log.Printf("Warning: core auto-migration: %v", err)
+			}
+			if err := db.AutoMigrate(
 				&poli.Poli{},
 				&doctor.Doctor{},
 				&hospital.HospitalProfile{},
 				&hospital.ContactMessage{},
 				&hospital.Facility{},
 			); err != nil {
-				log.Printf("Warning: database auto-migration failed: %v", err)
+				log.Printf("Warning: hospital/poli auto-migration failed: %v", err)
 			} else {
-				log.Println("Database auto-migration completed successfully")
+				log.Println("Hospital & Poli auto-migration completed successfully")
 			}
 			seedInitialData(db)
 		}
