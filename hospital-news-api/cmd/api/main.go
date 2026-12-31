@@ -10,7 +10,10 @@ import (
 	"hospital-news-api/internal/auth"
 	"hospital-news-api/internal/category"
 	"hospital-news-api/internal/dashboard"
+	"hospital-news-api/internal/doctor"
+	"hospital-news-api/internal/hospital"
 	"hospital-news-api/internal/middleware"
+	"hospital-news-api/internal/poli"
 	"hospital-news-api/internal/tag"
 	"hospital-news-api/internal/user"
 	"hospital-news-api/pkg/response"
@@ -44,6 +47,11 @@ func main() {
 				&tag.Tag{},
 				&article.Article{},
 				&article.ArticleView{},
+				&poli.Poli{},
+				&doctor.Doctor{},
+				&hospital.HospitalProfile{},
+				&hospital.ContactMessage{},
+				&hospital.Facility{},
 			); err != nil {
 				log.Printf("Warning: database auto-migration failed: %v", err)
 			} else {
@@ -114,6 +122,39 @@ func main() {
 		dashboardHandler,
 		middleware.AuthMiddleware(env.JWTSecret),
 		middleware.RequireRole("super_admin", "admin", "editor"),
+	)
+
+	poliRepo := poli.NewRepository(db)
+	poliService := poli.NewService(poliRepo)
+	poliHandler := poli.NewHandler(poliService)
+	poli.RegisterAdminRoutes(
+		api,
+		poliHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin"),
+	)
+
+	doctorRepo := doctor.NewRepository(db)
+	doctorService := doctor.NewService(doctorRepo)
+	doctorHandler := doctor.NewHandler(doctorService)
+	doctor.RegisterAdminRoutes(
+		api,
+		doctorHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin"),
+	)
+	poli.RegisterPublicRoutes(api, poliHandler, doctorHandler.GetPublicByPoliSlug)
+	doctor.RegisterPublicRoutes(api, doctorHandler)
+
+	hospitalRepo := hospital.NewRepository(db)
+	hospitalService := hospital.NewService(hospitalRepo)
+	hospitalHandler := hospital.NewHandler(hospitalService)
+	hospital.RegisterPublicRoutes(api, hospitalHandler)
+	hospital.RegisterAdminRoutes(
+		api,
+		hospitalHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin"),
 	)
 
 	addr := ":" + env.AppPort
