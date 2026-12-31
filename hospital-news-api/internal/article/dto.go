@@ -1,5 +1,7 @@
 package article
 
+import "time"
+
 // CreateArticleRequest represents the payload to create an article.
 type CreateArticleRequest struct {
 	Title      string `json:"title" binding:"required,min=3,max=255"`
@@ -34,4 +36,9 @@ type PaginatedArticles struct {
 	Page       int       `json:"page"`
 	Limit      int       `json:"limit"`
 	TotalPages int       `json:"total_pages"`
+}
+
+// ScheduleArticleRequest represents the payload to schedule an article for future publication.
+type ScheduleArticleRequest struct {
+	PublishedAt time.Time `json:"published_at" binding:"required"`
 }

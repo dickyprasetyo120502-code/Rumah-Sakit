@@ -202,3 +202,69 @@ func (h *Handler) DeleteThumbnail(c *gin.Context) {
 
 	response.Success(c, http.StatusOK, "Thumbnail deleted successfully", art)
 }
+
+// Publish sets an article status to published.
+func (h *Handler) Publish(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid article ID")
+		return
+	}
+
+	art, err := h.service.Publish(uint(id))
+	if err != nil {
+		status := http.StatusBadRequest
+		if err.Error() == "article not found" {
+			status = http.StatusNotFound
+		}
+		response.Error(c, status, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Article published successfully", art)
+}
+
+// Unpublish reverts an article status back to draft.
+func (h *Handler) Unpublish(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid article ID")
+		return
+	}
+
+	art, err := h.service.Unpublish(uint(id))
+	if err != nil {
+		status := http.StatusBadRequest
+		if err.Error() == "article not found" {
+			status = http.StatusNotFound
+		}
+		response.Error(c, status, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Article unpublished successfully", art)
+}
+
+// Schedule sets an article status to scheduled for a future publication time.
+func (h *Handler) Schedule(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid article ID")
+		return
+	}
+
+	var req ScheduleArticleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "Invalid request: "+err.Error())
+		return
+	}
+
+	art, err := h.service.Schedule(uint(id), req.PublishedAt)
+	if err != nil {
+		status := http.StatusBadRequest
+		if err.Error() == "article not found" {
+			status = http.StatusNotFound
+		}
+		response.Error(c, status, err.Error())
+		return
+	}
+	response.Success(c, http.StatusOK, "Article scheduled successfully", art)
+}

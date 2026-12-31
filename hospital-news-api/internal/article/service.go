@@ -90,6 +90,59 @@ func (s *Service) Create(authorID uint, req CreateArticleRequest) (*Article, err
 	return s.repo.FindByID(art.ID)
 }
 
+// Publish sets an article status to published and records the current timestamp.
+func (s *Service) Publish(id uint) (*Article, error) {
+	art, err := s.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	art.Status = StatusPublished
+	art.PublishedAt = &now
+
+	if err := s.repo.Update(art); err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(art.ID)
+}
+
+// Unpublish reverts an article status back to draft and clears published_at.
+func (s *Service) Unpublish(id uint) (*Article, error) {
+	art, err := s.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	art.Status = StatusDraft
+	art.PublishedAt = nil
+
+	if err := s.repo.Update(art); err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(art.ID)
+}
+
+// Schedule sets an article status to scheduled for a future publication time.
+func (s *Service) Schedule(id uint, publishedAt time.Time) (*Article, error) {
+	if !publishedAt.After(time.Now()) {
+		return nil, errors.New("published_at must be in the future")
+	}
+
+	art, err := s.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	art.Status = StatusScheduled
+	art.PublishedAt = &publishedAt
+
+	if err := s.repo.Update(art); err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(art.ID)
+}
+
 // Update validates and updates an existing article.
 func (s *Service) Update(id uint, req UpdateArticleRequest) (*Article, error) {
 	art, err := s.GetByID(id)

@@ -14,5 +14,8 @@ func RegisterAdminRoutes(router *gin.RouterGroup, handler *Handler, authMiddlewa
 		articles.DELETE("/:id", handler.Delete)
 		articles.POST("/:id/thumbnail", handler.UploadThumbnail)
 		articles.DELETE("/:id/thumbnail", handler.DeleteThumbnail)
+		articles.PATCH("/:id/publish", handler.Publish)
+		articles.PATCH("/:id/unpublish", handler.Unpublish)
+		articles.PATCH("/:id/schedule", handler.Schedule)
 	}
 }
