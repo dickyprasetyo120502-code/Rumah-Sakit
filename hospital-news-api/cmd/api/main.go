@@ -1,0 +1,115 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"hospital-news-api/config"
+	"hospital-news-api/internal/article"
+	"hospital-news-api/internal/auth"
+	"hospital-news-api/internal/category"
+	"hospital-news-api/internal/middleware"
+	"hospital-news-api/internal/tag"
+	"hospital-news-api/internal/user"
+	"hospital-news-api/pkg/response"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+)
+
+func main() {
+	env := config.LoadEnv()
+
+	if env.AppEnv == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	var db *gorm.DB
+	dbStatus := "disconnected"
+	if env.DatabaseURL != "" {
+		connectedDB, err := config.ConnectDatabase(env.DatabaseURL, env.AppEnv)
+		if err != nil {
+			log.Printf("Warning: database connection failed: %v", err)
+		} else {
+			db = connectedDB
+			dbStatus = "connected"
+			if err := db.AutoMigrate(
+				&user.Role{},
+				&user.User{},
+				&category.Category{},
+				&tag.Tag{},
+				&article.Article{},
+				&article.ArticleView{},
+			); err != nil {
+				log.Printf("Warning: database auto-migration failed: %v", err)
+			} else {
+				log.Println("Database auto-migration completed successfully")
+			}
+			seedInitialData(db)
+		}
+	} else {
+		log.Println("Warning: DATABASE_URL is not set; starting without database connection")
+	}
+
+	router := gin.Default()
+
+	router.GET("/health", func(c *gin.Context) {
+		currentDBStatus := dbStatus
+		if db != nil {
+			if sqlDB, err := db.DB(); err != nil || sqlDB.Ping() != nil {
+				currentDBStatus = "disconnected"
+			} else {
+				currentDBStatus = "connected"
+			}
+		}
+
+		response.Success(c, http.StatusOK, "Server is running", gin.H{
+			"status":   "ok",
+			"env":      env.AppEnv,
+			"database": currentDBStatus,
+		})
+	})
+
+	api := router.Group("/api")
+	authRepo := auth.NewRepository(db)
+	authService := auth.NewService(authRepo, env.JWTSecret, env.JWTRefreshSecret)
+	authHandler := auth.NewHandler(authService)
+	auth.RegisterRoutes(api, authHandler, middleware.AuthMiddleware(env.JWTSecret))
+
+	addr := ":" + env.AppPort
+	log.Printf("Starting Hospital News API server on %s", addr)
+	if err := router.Run(addr); err != nil {
+		log.Fatalf("Failed to start server: %v", err)
+	}
+}
+
+func seedInitialData(db *gorm.DB) {
+	roles := []user.Role{
+		{Name: "super_admin", Description: "Memiliki akses penuh ke seluruh sistem"},
+		{Name: "admin", Description: "Mengelola berita, kategori, dan publikasi"},
+		{Name: "editor", Description: "Membuat dan mengedit konten berita sesuai permission"},
+	}
+	for _, r := range roles {
+		db.Where(user.Role{Name: r.Name}).FirstOrCreate(&r)
+	}
+
+	var count int64
+	db.Model(&user.User{}).Count(&count)
+	if count == 0 {
+		var superAdminRole user.Role
+		if err := db.Where("name = ?", "super_admin").First(&superAdminRole).Error; err == nil {
+			hash, err := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
+			if err == nil {
+				db.Create(&user.User{
+					Name:         "Super Admin",
+					Email:        "admin@rumahsakit.com",
+					PasswordHash: string(hash),
+					RoleID:       superAdminRole.ID,
+					IsActive:     true,
+				})
+				log.Println("Seeded default super_admin: admin@rumahsakit.com / admin123")
+			}
+		}
+	}
+}
