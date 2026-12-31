@@ -12,6 +12,7 @@ import (
 	"hospital-news-api/internal/tag"
 	"hospital-news-api/internal/user"
 	"hospital-news-api/pkg/response"
+	"hospital-news-api/pkg/storage"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -85,6 +86,17 @@ func main() {
 		categoryHandler,
 		middleware.AuthMiddleware(env.JWTSecret),
 		middleware.RequireRole("super_admin", "admin"),
+	)
+
+	supabaseStore := storage.NewSupabaseStorage(env.SupabaseURL, env.SupabaseKey, env.SupabaseBucket)
+	articleRepo := article.NewRepository(db)
+	articleService := article.NewService(articleRepo, supabaseStore)
+	articleHandler := article.NewHandler(articleService)
+	article.RegisterAdminRoutes(
+		api,
+		articleHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin", "editor"),
 	)
 
 	addr := ":" + env.AppPort

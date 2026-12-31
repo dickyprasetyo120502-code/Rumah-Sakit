@@ -14,6 +14,9 @@ type EnvConfig struct {
 	DatabaseURL      string
 	JWTSecret        string
 	JWTRefreshSecret string
+	SupabaseURL      string
+	SupabaseKey      string
+	SupabaseBucket   string
 }
 
 // LoadEnv loads variables from .env (if present) and returns EnvConfig.
@@ -42,11 +45,19 @@ func LoadEnv() *EnvConfig {
 		jwtRefreshSecret = "dev-refresh-secret-change-in-production"
 	}
 
+	supabaseBucket := os.Getenv("SUPABASE_BUCKET")
+	if supabaseBucket == "" {
+		supabaseBucket = "article-images"
+	}
+
 	return &EnvConfig{
 		AppPort:          port,
 		AppEnv:           env,
 		DatabaseURL:      os.Getenv("DATABASE_URL"),
 		JWTSecret:        jwtSecret,
 		JWTRefreshSecret: jwtRefreshSecret,
+		SupabaseURL:      os.Getenv("SUPABASE_URL"),
+		SupabaseKey:      os.Getenv("SUPABASE_KEY"),
+		SupabaseBucket:   supabaseBucket,
 	}
 }
