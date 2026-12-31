@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"hospital-news-api/config"
 	"hospital-news-api/internal/article"
@@ -55,6 +56,9 @@ func main() {
 	}
 
 	router := gin.Default()
+	router.Use(middleware.SecurityHeaders())
+	router.Use(middleware.CORS())
+	router.Use(middleware.RateLimiter(100, time.Minute))
 
 	router.GET("/health", func(c *gin.Context) {
 		currentDBStatus := dbStatus
