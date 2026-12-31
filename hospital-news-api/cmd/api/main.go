@@ -8,6 +8,7 @@ import (
 	"hospital-news-api/internal/article"
 	"hospital-news-api/internal/auth"
 	"hospital-news-api/internal/category"
+	"hospital-news-api/internal/dashboard"
 	"hospital-news-api/internal/middleware"
 	"hospital-news-api/internal/tag"
 	"hospital-news-api/internal/user"
@@ -100,6 +101,16 @@ func main() {
 	)
 	article.RegisterPublicRoutes(api, articleHandler)
 	category.RegisterPublicRoutes(api, categoryHandler, articleHandler.GetPublicByCategorySlug)
+
+	dashboardRepo := dashboard.NewRepository(db)
+	dashboardService := dashboard.NewService(dashboardRepo)
+	dashboardHandler := dashboard.NewHandler(dashboardService)
+	dashboard.RegisterAdminRoutes(
+		api,
+		dashboardHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin", "editor"),
+	)
 
 	addr := ":" + env.AppPort
 	log.Printf("Starting Hospital News API server on %s", addr)
