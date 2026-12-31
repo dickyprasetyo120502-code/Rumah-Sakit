@@ -77,6 +77,16 @@ func main() {
 	authHandler := auth.NewHandler(authService)
 	auth.RegisterRoutes(api, authHandler, middleware.AuthMiddleware(env.JWTSecret))
 
+	categoryRepo := category.NewRepository(db)
+	categoryService := category.NewService(categoryRepo)
+	categoryHandler := category.NewHandler(categoryService)
+	category.RegisterAdminRoutes(
+		api,
+		categoryHandler,
+		middleware.AuthMiddleware(env.JWTSecret),
+		middleware.RequireRole("super_admin", "admin"),
+	)
+
 	addr := ":" + env.AppPort
 	log.Printf("Starting Hospital News API server on %s", addr)
 	if err := router.Run(addr); err != nil {
